@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Nightmares II</title>
+<link rel="icon" href="favicon.ico">
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; aspect-ratio: 1280 / 720;
+           width: 100%; height: auto; outline: none; }
+  @media (min-aspect-ratio: 1280 / 720) { canvas { width: auto; height: 100%; } }
+  #status { position: fixed; left: 16px; bottom: 12px; font: 13px system-ui, sans-serif; color: #9a9a9a; pointer-events: none; }
+  #fps { position: fixed; left: 8px; top: 6px; font: 600 13px ui-monospace, Consolas, monospace; color: #e8e8e8; background: #000a;
+         padding: 2px 6px; border-radius: 4px; pointer-events: none; display: none; }
+</style>
+<style id="start-css">
+  /* the start page: mode menu, then the walk to the television while the game loads. Everything that moves does so by
+     transform or opacity, which the browser animates on its own while the game's start keeps the page busy */
+  #start { --ink: #d9d3c2; --dim: #8fa9b3; --lamp: #e9a94f; --fogc: 44, 122, 150; position: fixed; inset: 0; z-index: 20; overflow: hidden; color: var(--ink);
+    background: linear-gradient(#07202f 0%, #17607b 46%, #0e3f55 64%, #041422 82%, #020812 100%); transition: opacity 1.4s ease .2s; font-family: "Ink Free", "Segoe Print", "Bradley Hand", cursive; user-select: none; }
+  #start.gone { opacity: 0; pointer-events: none; }
+  #start .scene { position: absolute; inset: -2%; transition: filter .5s; }
+  #start[data-pick="balanced"] .scene { filter: blur(1.6px); }
+  #start[data-pick="low"] .scene { filter: blur(3.2px); }
+  #start.walking .scene { filter: none; }
+  #start .trees { position: absolute; left: -6%; bottom: 0; width: 118%; height: 100%; will-change: transform; transition: transform 2.4s linear; }
+  #start .fog { position: absolute; left: -40%; width: 180%; height: 46%; bottom: 16%; opacity: .75; will-change: transform; background:
+      radial-gradient(closest-side at 24% 60%, rgba(var(--fogc), .8), transparent), radial-gradient(closest-side at 58% 48%, rgba(var(--fogc), .72), transparent), radial-gradient(closest-side at 84% 66%, rgba(var(--fogc), .62), transparent);
+      animation: drift 46s ease-in-out infinite alternate; }
+  #start .fog.b { bottom: 2%; height: 34%; opacity: .5; animation-duration: 67s; animation-direction: alternate-reverse; }
+  @keyframes drift { from { transform: translateX(-9%); } to { transform: translateX(11%); } }
+  #start .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 17%; background: linear-gradient(#071820, #02060d 60%); }
+  #start .grass { position: absolute; left: 0; bottom: 98%; width: 100%; height: clamp(26px, 5.5vh, 56px); }
+  #start .shade { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 46%, transparent 42%, #01050bd9 100%); }
+
+  #start .tv { position: absolute; right: 11%; bottom: 16.3%; width: clamp(54px, 7vw, 104px); aspect-ratio: 1.18; opacity: 0; transition: opacity 1.6s 1s; }
+  #start.walking .tv { opacity: 1; }
+  #start .tv svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #start .tv .glow { position: absolute; left: -170%; top: -150%; width: 440%; height: 400%; background: radial-gradient(closest-side, #a9e4f266, #6fc3dd26 45%, transparent); animation: flick 2.7s steps(1) infinite; }
+  @keyframes flick { 0% { opacity: .85; } 7% { opacity: .5; } 11% { opacity: .95; } 38% { opacity: .78; } 43% { opacity: .35; } 46% { opacity: .9; } 71% { opacity: .7; } 78% { opacity: 1; } 92% { opacity: .6; } }
+
+  #start .walk { position: absolute; left: 7%; right: 21%; bottom: 16.7%; height: 0; }
+  #start .kid { position: absolute; left: 0; bottom: 0; width: 100%; will-change: transform; transition: transform 1.6s linear; opacity: 0; }
+  #start.walking .kid { opacity: 1; transition: transform 1.6s linear, opacity 1.2s .6s; }
+  #start .kid .body { position: absolute; left: 0; bottom: 0; width: clamp(34px, 3.7vw, 60px); aspect-ratio: .56; transform: translateX(-50%); }
+  #start .kid .bob, #start .kid .leg, #start .kid .lamp { will-change: transform; }
+  #start .kid .bob { position: absolute; inset: 0; animation: bob .52s ease-in-out infinite alternate; }
+  #start .kid .bob svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  @keyframes bob { from { transform: translateY(0) rotate(-1.4deg); } to { transform: translateY(-3%) rotate(1.6deg); } }
+  #start .kid .leg { position: absolute; left: 38%; bottom: 0; width: 13%; height: 25%; background: #050d15; border-radius: 30% 30% 45% 45%; transform-origin: 50% 0; animation: step .52s ease-in-out infinite alternate; }
+  #start .kid .leg.r { left: 54%; animation-direction: alternate-reverse; }
+  @keyframes step { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+  #start .kid .lamp { position: absolute; left: 96%; top: 47%; width: 20%; aspect-ratio: .74; background: var(--lamp); border-radius: 35% 35% 25% 25%; transform-origin: 50% -60%; animation: swing 1.04s ease-in-out infinite alternate; }
+  #start .kid .lamp::before { content: ""; position: absolute; left: 50%; top: 50%; width: 2200%; height: 1700%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, #f0b25a5c, #d98b3521 46%, transparent); }
+  @keyframes swing { from { transform: rotate(11deg); } to { transform: rotate(-9deg); } }
+
+  #start h1 { margin: 0; font-weight: 400; text-transform: uppercase; line-height: .86; letter-spacing: .02em; transform-origin: 0 50%; transform: scaleX(.66); white-space: nowrap; font-size: clamp(40px, 8.2vw, 112px); }
+  #start h1 small { display: block; font-size: .46em; letter-spacing: .06em; }
+  #start .menu { position: absolute; left: 8.5%; top: 50%; transform: translateY(-54%); width: min(560px, 84%); transition: opacity .7s; }
+  #start.walking .menu { opacity: 0; pointer-events: none; }
+  #start .ask { margin: 3.2vh 0 1.2vh; color: var(--ink); opacity: .86; font-size: clamp(15px, 1.5vw, 20px); }
+  #start .mode { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 1.5em 1fr; align-items: baseline; width: 100%; padding: .42em 0; cursor: pointer; font-size: clamp(22px, 2.7vw, 36px); color: #9fb3b8; transition: color .2s; }
+  #start .mode i { width: .42em; height: .56em; border-radius: 35% 35% 25% 25%; background: var(--lamp); box-shadow: 0 0 1.1em .5em #e9a94f55; opacity: 0; transition: opacity .2s; align-self: center; }
+  #start .mode b { font-weight: 400; }
+  #start .mode span { grid-column: 2; font-size: .5em; color: var(--dim); font-family: "Segoe UI", system-ui, sans-serif; }
+  #start .mode[aria-checked="true"] { color: var(--ink); }
+  #start .mode[aria-checked="true"] i { opacity: 1; }
+  #start .mode:focus-visible b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+  #start .keys { margin-top: 2.4vh; font: 13px "Segoe UI", system-ui, sans-serif; color: var(--dim); }
+
+  #start .load { position: absolute; left: 7%; right: 7%; bottom: 4.6%; display: flex; justify-content: space-between; gap: 2em; align-items: baseline; opacity: 0; transition: opacity .8s .7s; }
+  #start.walking .load { opacity: 1; }
+  #start .hint { font-size: clamp(15px, 1.55vw, 21px); transition: opacity .5s; }
+  #start .stage { font: 13px "Segoe UI", system-ui, sans-serif; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #start.bad .stage { color: #f0a08c; white-space: normal; font-size: 15px; }
+  #start.bad .kid *, #start.bad .tv .glow { animation-play-state: paused; }
+  #start .mark { position: absolute; left: 7%; top: 8%; opacity: 0; transition: opacity 1s .6s; }
+  #start .mark h1 { font-size: clamp(26px, 4vw, 54px); }
+  #start.walking .mark { opacity: .9; }
+  body.starting #fps, body.starting #status { visibility: hidden; }
+  @media (max-height: 520px) { #start .ask { margin: 1.4vh 0 .4vh; } #start .mode { padding: .16em 0; } #start .keys { display: none; } }
+  @media (max-width: 640px) { #start .load { flex-direction: column; gap: .4em; bottom: 3%; } #start .walk, #start .tv { margin-bottom: 26px; } }
+  @media (prefers-reduced-motion: reduce) { #start *, #start *::before { animation: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="canvas" width="1920" height="1080" tabindex="0"></canvas>
+<script>
+  // opened without settings: the ones the game runs best with (two busy cores and one for background work)
+  (() => {
+    const q = new URLSearchParams(location.search);
+    if (q.has("carriers")) return;
+    if (!q.has("cores")) q.set("cores", "2");
+    q.set("carriers", "3");
+    history.replaceState(null, "", "?" + q);
+  })();
+  // render size, read once by the game at start: "native" (--resolution native, or ?res=native) draws at the window's own
+  // pixel count instead of a fixed size the page scales up, so text and UI stay sharp; ?res=WxH picks a size
+  (() => {
+    const c = document.getElementById("canvas");
+    const want = new URLSearchParams(location.search).get("res") || "1920x1080";
+    let w = 0, h = 0;
+    if (want === "native") {
+      const d = Math.min(window.devicePixelRatio || 1, 3);
+      // a page loading in a hidden or not yet laid out view reads a 0x0 window: the screen stands in
+      w = (innerWidth || screen.availWidth || 1280) * d; h = (innerHeight || screen.availHeight || 720) * d;
+      const s = Math.min(1, 3840 / w, 2160 / h);
+      w = Math.round(w * s); h = Math.round(h * s);
+    } else {
+      const m = /^(\d{3,5})x(\d{3,5})$/.exec(want);
+      if (m) { w = +m[1]; h = +m[2]; }
+    }
+    if (w >= 320 && h >= 200) {
+      // multiples of 8: Unreal Engine 3 rounds its depth buffer up to 8 pixels, and D3D11 draws to a smaller back
+      // buffer with it while WebGPU wants attachments of one size (at 1600x900 every frame failed: depth 1600x904)
+      w &= ~7; h &= ~7;
+      c.width = w; c.height = h; c.style.aspectRatio = `${w} / ${h}`;
+      // Unreal Engine 3 takes its render size from its settings files (Rocket League: 1280x720) unless the command line
+      // gives one
+      window.uewResArgs = [`-ResX=${w}`, `-ResY=${h}`];
+    }
+  })();
+</script>
+<div id="status">Loading…</div>
+<div id="start" data-pick="high" hidden>
+  <div class="scene" aria-hidden="true">
+    <svg class="trees" data-layer="0" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"></svg>
+    <div class="fog"></div>
+    <svg class="trees" data-layer="1" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"></svg>
+    <div class="fog b"></div>
+    <div class="ground"><svg class="grass" viewBox="0 0 1600 60" preserveAspectRatio="none"></svg></div>
+    <div class="tv"><div class="glow"></div><svg viewBox="0 0 118 100"><path d="M22 92 l-7 8 M97 92 l7 8 M44 12 L31 -10 M62 12 L82 -14" stroke="#050d15" stroke-width="4" fill="none"/><path d="M5 14 Q4 10 9 10 L108 8 Q113 8 113 13 L115 86 Q115 92 109 92 L9 93 Q3 93 4 87 Z" fill="#060f17"/><path d="M14 21 Q46 16 82 19 Q86 50 82 81 Q46 85 14 81 Q10 50 14 21Z" fill="#bfeaf5"/><path d="M14 40 Q48 36 83.500 39 L83.500 46 Q48 43 14 47Z M14 66 Q48 63 83 66 L83 69 Q48 67 14 70Z" fill="#7fc3d6"/><circle cx="99" cy="32" r="5" fill="#17303c"/><circle cx="99" cy="48" r="5" fill="#17303c"/></svg></div>
+    <div class="walk"><div class="kid"><div class="body"><div class="leg"></div><div class="leg r"></div><div class="bob"><svg viewBox="0 0 56 100"><path d="M18 46 Q12 74 10 84 Q26 90 47 84 Q44 62 39 46 Z" fill="#050d15"/><path d="M36 50 Q46 52 54 49 L55 54 Q45 58 36 57Z" fill="#050d15"/><path d="M12 27 Q9 12 20 7 Q18 2 24 4 Q33 -1 40 7 Q49 14 45 30 Q42 45 29 46 Q14 45 12 27Z" fill="#050d15"/><path d="M45.500 15 Q48.500 23 45 31 Q42 43 33 45.500 M39.500 47 Q44 64 46.600 83" fill="none" stroke="#e9a94f" stroke-width="1.500" stroke-linecap="round" opacity=".75"/></svg><div class="lamp"></div></div></div></div></div>
+    <svg class="trees" data-layer="2" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"></svg>
+    <div class="shade"></div>
+  </div>
+  <div class="menu">
+    <h1><small>Little</small>Nightmares II</h1>
+    <p class="ask" id="ask">How sharp should the forest be?</p>
+    <div role="radiogroup" aria-labelledby="ask">
+      <button class="mode" role="radio" data-mode="high"><i></i><b>High</b><span>100% 3D. The sharpest picture, about 45 fps with the charger in.</span></button>
+      <button class="mode" role="radio" data-mode="balanced"><i></i><b>Balanced</b><span>80% 3D. A little softer, closer to 60 fps.</span></button>
+      <button class="mode" role="radio" data-mode="low"><i></i><b>Low</b><span>70% 3D. The softest picture and the most fps.</span></button>
+    </div>
+    <p class="keys">Click one to start, or use the arrow keys and Enter.</p>
+  </div>
+  <div class="mark" aria-hidden="true"><h1><small>Little</small>Nightmares II</h1></div>
+  <div class="load"><div class="hint"></div><div class="stage" role="status"></div></div>
+</div>
+<script id="start-js">
+  // The start page. ?mode=high, balanced or low skips the menu; so do ?dynres and ?maxfps, which bring their own 3D size.
+  // Test runs (?cvars, ?perf, ...) get neither the menu nor the loading screen. uewStart.begin(load) is called by the last script.
+  window.uewStart = (() => {
+    const q = new URLSearchParams(location.search), SIZE = { high: 100, balanced: 80, low: 70 }, root = document.getElementById("start"), $ = s => root.querySelector(s), all = s => [...root.querySelectorAll(s)];
+    const asked = SIZE[q.get("mode")] ? q.get("mode") : null, test = ["cvars", "perf", "gpuprof", "loader"].some(k => q.has(k));
+    // trunks and bare branches, the same forest every time
+    let seed = 7; const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
+    const LAYER = [{ n: 15, w: [9, 22], tone: ["#0c3a4f", "#1d6079", "#2a7690"], base: 790 }, { n: 8, w: [24, 50], tone: ["#041a28", "#0a3245", "#155066"], base: 820 }, { n: 3, w: [84, 128], tone: ["#01060c", "#020a12", "#020a12"], base: 930 }];
+    const branch = (x, y, len, ang, w, deep) => { const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len; let d = `M${x.toFixed(0)} ${y.toFixed(0)}Q${((x + x2) / 2 + rnd(-8, 8)).toFixed(0)} ${((y + y2) / 2 + rnd(2, 12)).toFixed(0)} ${x2.toFixed(0)} ${y2.toFixed(0)}`, out = `<path d="${d}" stroke-width="${w.toFixed(1)}"/>`;
+      if (deep) for (let i = 0; i < 2; i++) out += branch(x + (x2 - x) * rnd(.45, .9), y + (y2 - y) * rnd(.45, .9), len * rnd(.35, .55), ang + rnd(-.8, .8), w * .55, deep - 1); return out; };
+    const plant = (svg, L, k) => { let h = ""; for (let i = 0; i < L.n; i++) { const x = k === 2 ? [-10, 1345, 1580][i] + rnd(-18, 18) : (i + rnd(.1, .9)) * 1600 / L.n, w = rnd(...L.w), lean = rnd(-26, 26), r = w * .55;
+        h += `<path fill="url(#bark${k})" stroke="none" d="M${(x - w).toFixed(0)} ${L.base}Q${(x - r).toFixed(0)} ${L.base - 60} ${(x - r + lean * .5).toFixed(0)} 420L${(x - r * .7 + lean).toFixed(0)} -20L${(x + r * .7 + lean).toFixed(0)} -20L${(x + r + lean * .5).toFixed(0)} 420Q${(x + r).toFixed(0)} ${L.base - 60} ${(x + w).toFixed(0)} ${L.base}Z"/>`;
+        const m = k === 2 ? 2 : 3; for (let j = 0; j < m; j++) { const s = rnd(0, 1) < .5 ? -1 : 1, y = rnd(120, 520); h += branch(x + lean * (1 - y / 900), y, rnd(50, 130) * (k ? 1 : .7), s > 0 ? rnd(-.75, -.1) : Math.PI + rnd(.1, .75), Math.max(1.6, w * .13), 2); } }
+      const T = L.tone, out = k === 2 ? 1 : 0;   // trunks dissolve into the fog at their feet
+      svg.innerHTML = `<defs><linearGradient id="bark${k}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${L.base}"><stop offset="0" stop-color="${T[0]}"/><stop offset=".55" stop-color="${T[1]}"/><stop offset=".82" stop-color="${T[2]}" stop-opacity="${out || .8}"/><stop offset="1" stop-color="${T[2]}" stop-opacity="${out}"/></linearGradient></defs><g fill="none" stroke="${T[k ? 0 : 1]}" stroke-linecap="round">${h}</g>`; };
+    // the edge of the ground: grass, thicker in clumps
+    const grass = svg => { let d = "M0 60"; for (let x = 0; x < 1600; x += rnd(3, 9)) { const t = 60 - (10 + 9 * Math.sin(x / 61) + 7 * Math.sin(x / 23)) * rnd(.5, 1.5), b = rnd(-7, 9); d += `L${x.toFixed(0)} 52Q${(x + b * .3).toFixed(1)} ${((t + 52) / 2).toFixed(1)} ${(x + b).toFixed(1)} ${t.toFixed(1)}L${(x + 3).toFixed(0)} 52`; } svg.innerHTML = `<path d="${d}L1600 60Z" fill="#071820"/>`; };
+    const HINTS = ["C crouches. Ctrl does too, but Ctrl+W closes this window.", "Space jumps, Shift runs.", "Hold the left mouse button to grab things.", "Q calls out to your companion.", "The first start after an update takes a little longer.", "Keep the charger in for the best frame rate."];
+    let pick = asked || (() => { try { return localStorage.getItem("uewMode"); } catch (e) {} })() || "high"; if (!SIZE[pick]) pick = "high";
+    const choose = (m, focus) => { pick = m; root.dataset.pick = m; for (const b of all(".mode")) { const on = b.dataset.mode === m; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus({ focusVisible: focus === "key" }); } };
+    const apply = () => {
+      if (q.has("dynres")) return;
+      const size = Module.uew3D = SIZE[test && !asked ? "high" : pick];
+      if (size !== 100) for (const k of Object.keys(Module.uewSeed || {})) Module.uewSeed[k] = Module.uewSeed[k].replaceAll("r.ScreenPercentage=100", "r.ScreenPercentage=" + size);
+    };
+    const walk = () => {
+      root.classList.add("walking");
+      const kid = $(".kid"), stage = $(".stage"), hint = $(".hint"), status = document.getElementById("status"), layers = all(".trees"), t0 = performance.now();
+      let at = 0, h = Math.floor(Math.random() * HINTS.length), total = 1460, over = false; try { total = +localStorage.getItem("uewStartMB") || total; } catch (e) {}
+      const show = p => { if (p < at) return; at = p; kid.style.transform = `translateX(${(p * 100).toFixed(2)}%)`; layers.forEach((l, i) => { l.style.transform = `translateX(${(-p * [1, 2.2, 5][i]).toFixed(2)}%)`; }); };
+      const next = () => { hint.style.opacity = 0; setTimeout(() => { hint.textContent = HINTS[h = (h + 1) % HINTS.length]; hint.style.opacity = 1; }, 500); }; next();
+      const hints = setInterval(next, 6500), tick = setInterval(() => {
+        const mb = (Module.uewFiles?.fetched || 0) / 1048576, shown = Module.uewPresents || 0, s = status.textContent;
+        if (/stopped|exited|closed|[Ff]ailed|lost|blocks|need https/.test(s)) { root.classList.add("bad"); stage.textContent = s; return; }
+        root.classList.remove("bad");
+        if (shown >= 8) { if (!over) { over = true; show(1); stage.textContent = "Ready"; try { if (mb > 200) localStorage.setItem("uewStartMB", Math.round(mb)); } catch (e) {} setTimeout(done, 1100); } return; }
+        const p = shown ? Math.max(at, .95) : mb > 1 ? .1 + .84 * Math.min(1, mb / total) : Math.min(.09, (performance.now() - t0) / 60000);
+        show(p); stage.textContent = (shown ? "Lighting the first scene" : mb > 1 ? "Reading the game" : "Waking up") + `  ${Math.round(at * 100)}%`;
+      }, 250);
+      const done = () => { clearInterval(hints); clearInterval(tick); document.body.classList.remove("starting"); root.classList.add("gone"); Module.canvas.focus(); setTimeout(() => root.remove(), 1800); };
+    };
+    return { begin(load) {
+      // the game ran in this tab before (a reload): by way of again.html, which leaves the old game's process behind
+      try { if (sessionStorage.getItem("uewRan")) { sessionStorage.removeItem("uewRan"); return location.replace("again.html" + location.search); } } catch (e) {}
+      const start = load; load = () => { try { sessionStorage.setItem("uewRan", "1"); } catch (e) {} start(); };
+      if (test) { root.remove(); apply(); return load(); }
+      document.body.classList.add("starting"); all(".trees").forEach((s, i) => plant(s, LAYER[i], i)); grass($(".grass")); choose(pick); root.hidden = false;
+      let gone = false; const go = m => { if (gone) return; gone = true; if (m) { choose(m); try { localStorage.setItem("uewMode", m); } catch (e) {} } apply(); walk(); setTimeout(load, 900); };
+      if (asked || q.has("dynres") || q.has("maxfps")) return go();
+      for (const b of all(".mode")) { b.addEventListener("click", () => go(b.dataset.mode)); b.addEventListener("pointerenter", () => gone || choose(b.dataset.mode, "mouse")); b.addEventListener("focus", () => gone || choose(b.dataset.mode)); }
+      root.addEventListener("keydown", e => { const o = Object.keys(SIZE), i = o.indexOf(pick), d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code]; if (d) { e.preventDefault(); choose(o[(i + d + 3) % 3], "key"); } });
+      requestAnimationFrame(() => choose(pick, "mouse"));
+    } };
+  })();
+</script>
+<div id="fps"></div>
+<script>
+  // frame counter: Ctrl+Shift+F toggles it (remembered), ?fps=1 or ?fps=0 in the address overrides
+  (() => {
+    const el = document.getElementById("fps");
+    let on = true;
+    try { const v = localStorage.getItem("uewFps"); if (v !== null) on = v === "1"; } catch (e) {}
+    const q = new URLSearchParams(location.search).get("fps");
+    if (q !== null) on = q !== "0";
+    const show = () => { el.style.display = on ? "block" : "none"; };
+    show();
+    addEventListener("keydown", e => {
+      if (e.ctrlKey && e.shiftKey && e.code === "KeyF") {
+        on = !on; show();
+        try { localStorage.setItem("uewFps", on ? "1" : "0"); } catch (err) {}
+        e.preventDefault(); e.stopImmediatePropagation();
+      }
+    }, true);
+    let last = performance.now(), frames = 0, worst = 0, prev = 0, prevT = last;
+    let sampleTime = last, sampleCount = 0;
+    const tick = now => {
+      const n = (window.Module && Module.uewPresents) || 0;
+      if (now - sampleTime >= 5000) {
+        console.log(`[presents] ${n} total, ${((n - sampleCount) * 1000 / (now - sampleTime)).toFixed(1)} FPS${window.Module?.uewg?.dyn?.ptr ? ` (3D ${Module.uewg.dyn.scale}%, GPU ${Module.uewg.dyn.gpu.toFixed(1)} ms)` : ""}`);
+        sampleTime = now;
+        sampleCount = n;
+      }
+      if (n !== prev) { worst = Math.max(worst, now - prevT); prev = n; prevT = now; }
+      if (now - last >= 500) {
+        const fps = (n - frames) * 1000 / (now - last);
+        if (on) el.textContent = `${fps.toFixed(0)} FPS  ${fps ? (1000 / fps).toFixed(1) : "-"} ms  worst ${worst.toFixed(0)} ms${window.Module?.uewg?.dyn?.ptr ? `  3D ${Module.uewg.dyn.scale}%` : window.Module?.uew3D ? `  3D ${Module.uew3D}%` : ""}`;
+        frames = n; last = now; worst = 0;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })();
+</script>
+<script>
+  try { sessionStorage.setItem("uewQuery", location.search); } catch (e) {}
+  const status = document.getElementById("status");
+  const parts = ["game.wasm.0","game.wasm.1","game.wasm.2","game.wasm.3","game.wasm.4","game.wasm.5","game.wasm.6","game.wasm.7","game.wasm.8","game.wasm.9","game.wasm.10","game.wasm.11"];
+  var Module = {
+    canvas: document.getElementById("canvas"),
+    arguments: ["--image","/image.bin","--root","/game","--save","/save/LittleNightmaresII","--exe","Helios/Binaries/Win64/Little Nightmares II.exe","-dx11"].concat(window.uewResArgs || [], new URLSearchParams(location.search).getAll("arg")),
+    uewSave: "/save/LittleNightmaresII",
+    uewSeed: {"Users/Player/AppData/Local/Helios/Saved/Config/Windows/GameUserSettings.ini":"[ScalabilityGroups]\nsg.ShadowQuality=1\nsg.PostProcessQuality=0\nsg.EffectsQuality=0\nsg.FoliageQuality=0\nsg.ViewDistanceQuality=0\nsg.AntiAliasingQuality=0\nsg.ReflectionQuality=0\nsg.GlobalIlluminationQuality=0\nsg.ShadingQuality=0\nsg.LandscapeQuality=0\n","Users/Player/AppData/Local/Helios/Saved/Config/Windows/Scalability.ini":"[PostProcessQuality@0]\nr.EyeAdaptationQuality=2\nr.Tonemapper.Quality=5\n[PostProcessQuality@1]\nr.EyeAdaptationQuality=2\nr.Tonemapper.Quality=5\n","Users/Player/AppData/Local/Helios/Saved/Config/WindowsNoEditor/GameUserSettings.ini":"[ScalabilityGroups]\nsg.ShadowQuality=1\nsg.PostProcessQuality=0\nsg.EffectsQuality=0\nsg.FoliageQuality=0\nsg.ViewDistanceQuality=0\nsg.AntiAliasingQuality=0\nsg.ReflectionQuality=0\nsg.GlobalIlluminationQuality=0\nsg.ShadingQuality=0\nsg.LandscapeQuality=0\n","Users/Player/AppData/Local/Helios/Saved/Config/WindowsNoEditor/Scalability.ini":"[PostProcessQuality@0]\nr.EyeAdaptationQuality=2\nr.Tonemapper.Quality=5\n[PostProcessQuality@1]\nr.EyeAdaptationQuality=2\nr.Tonemapper.Quality=5\n","Users/Player/AppData/Local/Helios/Saved/Config/Windows/Engine.ini":"[SystemSettings]\n; web fast path (see FIXES.md): the translucency lighting volume costs ~600 render passes a frame here with no visible\n; difference, and one shadow cascade keeps the shadows near the character while dropping the far cascades (~60 render\n; passes and buffer copies a frame in the forest). The 3D scene is drawn at the full output size; uewDynRes in the page\n; lowers it only while the GPU can't finish in time, and the resize method keeps the render targets from being remade then\nr.TranslucentLightingVolume=0\nr.ScreenPercentage=100\nr.SceneRenderTargetResizeMethod=2\n; its results arrive a frame or more late here, for other objects than asked about: the door, the TV and the character\n; then vanished for single frames\nr.HZBOcclusion=0\nr.AllowOcclusionQueries=0\nr.Shadow.CSM.MaxCascades=1\n; cheaper steps of the blur and the fog that look the same here: together 7-10% of the graphics time at full 1080p\nr.DOF.Gather.RingCount=3\nr.DOF.Scatter.ForegroundCompositing=0\nr.DOF.Scatter.BackgroundCompositing=0\nr.VolumetricFog.GridPixelSize=24\nr.VolumetricFog.GridSizeZ=48\nr.VolumetricFog.HistoryMissSupersampleCount=1\n","Users/Player/AppData/Local/Helios/Saved/Config/WindowsNoEditor/Engine.ini":"[SystemSettings]\n; web fast path (see FIXES.md): the translucency lighting volume costs ~600 render passes a frame here with no visible\n; difference, and one shadow cascade keeps the shadows near the character while dropping the far cascades (~60 render\n; passes and buffer copies a frame in the forest). The 3D scene is drawn at the full output size; uewDynRes in the page\n; lowers it only while the GPU can't finish in time, and the resize method keeps the render targets from being remade then\nr.TranslucentLightingVolume=0\nr.ScreenPercentage=100\nr.SceneRenderTargetResizeMethod=2\n; its results arrive a frame or more late here, for other objects than asked about: the door, the TV and the character\n; then vanished for single frames\nr.HZBOcclusion=0\nr.AllowOcclusionQueries=0\nr.Shadow.CSM.MaxCascades=1\n; cheaper steps of the blur and the fog that look the same here: together 7-10% of the graphics time at full 1080p\nr.DOF.Gather.RingCount=3\nr.DOF.Scatter.ForegroundCompositing=0\nr.DOF.Scatter.BackgroundCompositing=0\nr.VolumetricFog.GridPixelSize=24\nr.VolumetricFog.GridSizeZ=48\nr.VolumetricFog.HistoryMissSupersampleCount=1\n"},
+    uewAsyncShaders: true,
+    // while the player moves, an object seen for the first time appears once its shaders are made, and the game does not
+    // stop for them (?waitshaders=1: it does)
+    uewLateObjects: true,
+    uewWarmTag: "11662e3e2c",
+    // WebGPU on Windows runs over D3D12, whose float maths already behaves as the game's D3D11 shaders expect
+    uewNativeFloat: /Windows/.test(navigator.userAgent) ? 1 : 0,
+    // the 3D scene is drawn at the full size (r.ScreenPercentage=100). ?dynres=auto (Play.cmd smooth) lowers it, never
+    // under half, while the graphics chip needs over `ms` for a frame or refreshes are missed; ?dynres=80: never under 80%
+    uewDynRes: /[?&]dynres=(auto|[1-9])/.test(location.search) ? { cvar: "r.ScreenPercentage", min: 50, max: 100, ms: 13.5 } : null,
+    // where the game goes when the graphics driver resets, or when only software graphics are left
+    uewGpuPage: "gpu-reset.html",
+    // the mouse is taken only while the character is being moved, never in menus or scenes
+    uewMouseInPlay: true,
+    // C crouches like Ctrl does: Ctrl+W (crouch and move up) closes a browser tab
+    uewKeyMap: { KeyC: "ControlLeft" },
+    // draw one frame ahead of the screen, so a slow frame now and then doesn't show (one refresh more delay; ?noqueue=1)
+    uewFrameQueue: true,
+    uewDebugPanel: false,
+    uewNetPlaceholders: false,
+    uewCacheMB: 682,
+    uewGpuMB: 3738,
+    uewSteam: {"mode":"offline","relay":false,"url":"http://localhost:3000","versions":["SteamClient017","SteamClient019","SteamController007","SteamGameServer012","SteamInput001","SteamUser020","SteamUtils009"]},
+    uewEpic: {"app":null,"mode":"off","namespace":null},
+    uewWisp: {},
+    print: t => console.log(t),
+    printErr: t => console.log(t),
+    setStatus: t => { if (t) status.textContent = t; },
+    onAbort: () => {
+      clearInterval(Module.loadingTimer);
+      status.textContent = "Game stopped. Check the browser console for details.";
+    },
+    onExit: code => {
+      clearInterval(Module.loadingTimer);
+      status.textContent = code ? `Game exited with code ${code}. Reload to retry.` : "Game closed.";
+    },
+    onRuntimeInitialized: () => {
+      let lastMessage = "", focused = false;
+      Module.loadingTimer = setInterval(() => {
+        const started = Module.uewPresents > 1;
+        if (started && !focused) { Module.canvas.focus(); focused = true; }
+        if (lastMessage && status.textContent !== lastMessage) {
+          clearInterval(Module.loadingTimer);
+          return;
+        }
+        const mb = Math.round((Module.uewFiles?.fetched || 0) / 1048576);
+        const pending = Module.uewg?.pendingPipes || 0;
+        if (!started) lastMessage = `Starting game… ${mb} MB read`;
+        else if (pending > 8) lastMessage = `Preparing graphics… ${pending} pipelines left`;
+        else {
+          if (lastMessage) status.textContent = "";
+          lastMessage = "";
+          return;
+        }
+        status.textContent = lastMessage;
+      }, 500);
+    },
+  };
+  if (parts.length) {
+    // the parts download together and are fed in order to a streaming compile, which runs while they arrive
+    // all of it as one file with its hash for a name (see uewserve): only then can the browser keep the machine code it
+    // makes, so that the next start begins with the fast code of the last one. The parts are for hosts without it
+    const whole = "";
+    Module.instantiateWasm = (imports, done) => {
+      if (whole) {
+        status.textContent = "Loading code…";
+        fetch(whole).then(r => {
+          if (!r.ok || !/wasm/.test(r.headers.get("Content-Type"))) throw new Error("HTTP " + r.status);
+          return WebAssembly.instantiateStreaming(r, imports);
+        }).then(r => done(r.instance, r.module)).catch(e => { console.log("[load] whole module: " + e.message + "; loading the parts"); inParts(imports, done); });
+        return {};
+      }
+      return inParts(imports, done);
+    };
+    const inParts = (imports, done) => {
+      let got = 0;
+      const res = parts.map(u => fetch(u));
+      const body = new ReadableStream({
+        async start(ctl) {
+          for (let i = 0; i < res.length; i++) {
+            const r = await res[i];
+            if (!r.ok) throw new Error(`HTTP ${r.status} for ${parts[i]}`);
+            const rd = r.body.getReader();
+            for (;;) {
+              const { done: end, value } = await rd.read();
+              if (end) break;
+              got += value.length;
+              status.textContent = `Loading code ${Math.round(got / 1048576)} MB`;
+              ctl.enqueue(value);
+            }
+          }
+          status.textContent = "Compiling…";
+          ctl.close();
+        }
+      });
+      WebAssembly.instantiateStreaming(new Response(body, { headers: { "Content-Type": "application/wasm" } }), imports)
+        .then(r => done(r.instance, r.module))
+        .catch(e => { status.textContent = "Failed to load: " + e.message; });
+      return {};
+    };
+  }
+</script>
+<script id="credit-js">
+  // "ported by cat" under Exit to Desktop in the main menu, drawn into the game's own finished frame. For every frame the GPU
+  // looks for the entry's lettering in that very picture and measures how opaque it is; the line is drawn a row below it with
+  // the same opacity, at most a resting entry's (white at 60%, as measured). The entry sits in one of two rows, with or without "Resume Game". So it comes, fades and goes in the same frame as the menu, and doesn't light
+  // up with the entry. The font is the menu's, borrowed from the game's memory while it runs (nothing is stored). Off while a
+  // level is played: the pause menu has the same entry, and there is a character then.
+  (() => {
+    const FONT = "Amorie Modella Medium", ENTRY = "Exit to Desktop", LINE = "ported by cat", N = 48;
+    const C = window.uewCredit = { sizes: [74.5, 77.5, 80.5], pitch: 72, gain: 1.04, rest: .6, color: [1, 1, 1], rows: [968, 932], level: false, ready: false };
+    let at = 0, end = 0, found = false, G = null;
+    const search = () => {   // 8 MB at a time, so nothing stutters
+      if (at >= end) { at = 0; end = Math.min(HEAPU32.length, 0x50000000 / 4) - 64; }
+      const B = HEAPU8, u16 = p => B[p] << 8 | B[p + 1], u32 = p => (B[p] * 16777216 + (B[p + 1] << 16 | B[p + 2] << 8 | B[p + 3])) >>> 0;
+      for (const stop = Math.min(end, at + (8 << 18)); at < stop; at += 4) {
+        const v = HEAPU32[at]; if (v !== 0x100 && v !== 0x4F54544F && v !== 0x65757274) continue;
+        const p = at * 4, n = u16(p + 4); if (n < 7 || n > 40) continue;
+        let size = 0, name = 0; for (let k = 0; k < n; k++) { const e = p + 12 + 16 * k; if (B[e] < 32 || B[e] > 122) { size = 0; break; } if (u32(e) === 0x6E616D65) name = p + u32(e + 8); size = Math.max(size, u32(e + 8) + u32(e + 12)); }
+        if (!name || size < 1e4 || size > 4e7 || p + size > B.length) continue;
+        for (let k = 0, c = Math.min(200, u16(name + 2)); k < c; k++) { const r = name + 6 + 12 * k; if (u16(r + 6) !== 4) continue; let s = ""; for (let z = 0, l = u16(r + 8), o = name + u16(name + 4) + u16(r + 10); z < l; z++) if (B[o + z] >= 32) s += String.fromCharCode(B[o + z]);
+          if (s === FONT) { found = true; const f = new FontFace("uewMenu", B.slice(p, p + size).buffer); return void f.load().then(() => { document.fonts.add(f); C.ready = true; }, () => { found = false; at += 4; }); } }
+      }
+    };
+    // points well inside the entry's strokes and just outside them, from its centre and baseline
+    const points = px => {
+      const w = 320, h = 120, c = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true }); c.font = px + "px uewMenu"; c.textAlign = "center"; c.fillText(ENTRY, w / 2, 84);
+      const d = c.getImageData(0, 0, w, h).data, a = (x, y) => d[(y * w + x) * 4 + 3], inn = [], out = [];
+      for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) { let lo = 255, hi = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const v = a(x + i, y + j); lo = Math.min(lo, v); hi = Math.max(hi, v); } if (lo > 230) inn.push([x - w / 2, y - 84]); else if (!hi) { let near = false; for (const [i, j] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) near ||= a(x + i, y + j) > 200; if (near) out.push([x - w / 2, y - 84]); } }
+      const some = l => Array.from({ length: N }, (_, i) => l[Math.floor((i + .5) * l.length / N)]); const I = some(inn), O = some(out); return I.flatMap((p, i) => [...p, ...O[i]]);
+    };
+    const make = g => {
+      const dv = g.device, c = new OffscreenCanvas(256, 112), q = c.getContext("2d"); q.font = C.sizes[0] + "px uewMenu"; q.textAlign = "center"; q.fillStyle = "#fff"; q.fillText(LINE, 128, 80);
+      const tex = dv.createTexture({ size: [256, 112], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT }); g.queue.copyExternalImageToTexture({ source: c }, { texture: tex, premultipliedAlpha: true }, [256, 112]);
+      const P = new Float32Array(C.sizes.flatMap(points)), pts = dv.createBuffer({ size: P.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }); g.queue.writeBuffer(pts, 0, P);
+      const res = dv.createBuffer({ size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST }), uni = dv.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const U = `struct U { color: vec4<f32>, y0: f32, y1: f32, pitch: f32, rest: f32, gain: f32, p0: f32, p1: f32, p2: f32 }; struct R { alpha: f32, y: f32, match_: f32, size: f32, inside: f32, outside: f32, p0: f32, p1: f32 };`;
+      const cm = dv.createShaderModule({ code: U + `@group(0) @binding(0) var frame: texture_2d<f32>; @group(0) @binding(1) var<storage, read> pts: array<vec4<f32>>; @group(0) @binding(2) var<storage, read_write> r: R; @group(0) @binding(3) var<uniform> u: U;
+        fn lum(x: f32, y: f32) -> f32 { let c = textureLoad(frame, vec2<i32>(i32(round(x)), i32(round(y))), 0).rgb; return (c.r + c.g + c.b) / 3.0; }
+        @compute @workgroup_size(1) fn main() { var best = R(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+          for (var s = 0u; s < ${C.sizes.length}u; s++) { for (var j = 0; j < 2; j++) { let y = select(u.y0, u.y1, j == 1); for (var ox = -1.0; ox <= 0.0; ox += 1.0) {
+            var i1 = 0.0; var i2 = 0.0; var o1 = 0.0; var o2 = 0.0;
+            for (var k = 0u; k < ${N}u; k++) { let p = pts[s * ${N}u + k]; let a = lum(960.0 + ox + p.x, y + p.y); let b = lum(960.0 + ox + p.z, y + p.w); i1 += a; i2 += a * a; o1 += b; o2 += b * b; }
+            let n = f32(${N}); let mi = i1 / n; let mo = o1 / n; let all = (mi + mo) * 0.5; let dev = sqrt(max((i2 + o2) / (2.0 * n) - all * all, 1e-7)); let m = (mi - mo) / (2.0 * dev);
+            if (m > best.match_) { best = R(0.0, y, m, f32(s), mi, mo, 0.0, 0.0); } } } }
+          let ink = (u.color.r + u.color.g + u.color.b) / 3.0; best.alpha = min(clamp(u.gain * (best.inside - best.outside) / max(ink - best.outside, 0.05), 0.0, 1.0), u.rest) * smoothstep(0.28, 0.4, best.match_); r = best; }` });
+      const rm = dv.createShaderModule({ code: U + `@group(0) @binding(0) var ink: texture_2d<f32>; @group(0) @binding(1) var<storage, read> r: R; @group(0) @binding(2) var<uniform> u: U; struct V { @builtin(position) p: vec4<f32>, @location(0) uv: vec2<f32> };
+        @vertex fn vs(@builtin(vertex_index) i: u32) -> V { let q = vec2<f32>(f32(i & 1u), f32(i >> 1u)); let at = vec2<f32>(960.0 - 128.0, r.y + u.pitch - 80.0) + q * vec2<f32>(256.0, 112.0); var o: V; o.uv = q * vec2<f32>(256.0, 112.0); o.p = vec4<f32>(at.x / 960.0 - 1.0, 1.0 - at.y / 540.0, 0.0, select(-1.0, 1.0, r.alpha > 0.004)); return o; }
+        @fragment fn fs(v: V) -> @location(0) vec4<f32> { return vec4<f32>(u.color.rgb, textureLoad(ink, vec2<i32>(v.uv), 0).a * r.alpha); }` });
+      const cp = dv.createComputePipeline({ layout: "auto", compute: { module: cm, entryPoint: "main" } }), rp = dv.createRenderPipeline({ layout: "auto", vertex: { module: rm, entryPoint: "vs" }, primitive: { topology: "triangle-strip" }, fragment: { module: rm, entryPoint: "fs", targets: [{ format: g.canvasFormat, blend: { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "zero", dstFactor: "one" } } }] } });
+      const rg = dv.createBindGroup({ layout: rp.getBindGroupLayout(0), entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: { buffer: res } }, { binding: 2, resource: { buffer: uni } }] });
+      return { g, cp, rp, rg, pts, res, uni, groups: new Map(), sent: "" };
+    };
+    const draw = (g, to, src) => {
+      if (C.level || !C.ready || Module.canvas.height !== 1080) return;
+      if (!G || G.g !== g) G = C.gpu = make(g);
+      const v = [...C.color, 1, C.rows[0], C.rows[1], C.pitch, C.rest, C.gain, 0, 0, 0], key = v.join(); if (key !== G.sent) { G.sent = key; g.queue.writeBuffer(G.uni, 0, new Float32Array(v)); }
+      let bg = G.groups.get(src); if (!bg) { if (G.groups.size > 8) G.groups.clear(); G.groups.set(src, bg = g.device.createBindGroup({ layout: G.cp.getBindGroupLayout(0), entries: [{ binding: 0, resource: src }, { binding: 1, resource: { buffer: G.pts } }, { binding: 2, resource: { buffer: G.res } }, { binding: 3, resource: { buffer: G.uni } }] })); }
+      const enc = g.encoder(), c = enc.beginComputePass(); c.setPipeline(G.cp); c.setBindGroup(0, bg); c.dispatchWorkgroups(1); c.end();
+      const p = enc.beginRenderPass({ colorAttachments: [{ view: to, loadOp: "load", storeOp: "store" }] }); p.setPipeline(G.rp); p.setBindGroup(0, G.rg); p.draw(4); p.end();
+      if (C.watch) C.watch(g, enc, G);
+    };
+    const t = setInterval(() => {
+      if (!(window.Module && Module.uewPresents) || !Module._uew_ue_play) return;
+      if (!found) return search();
+      Module.uewOnFrame ??= C.ready ? draw : undefined; const s = Module._uew_ue_play(); if (s >= 1) C.level = true; else if (s === -1) C.level = false;
+    }, 150);
+  })();
+</script>
+<script>
+  // real threads: start once the page is cross-origin isolated (headers from the host, or coi-sw.js)
+  if (self.crossOriginIsolated) uewStart.begin(() => { const s = document.createElement("script"); s.src = "game.js"; document.body.append(s); });
+  else if (navigator.serviceWorker && window.isSecureContext) {
+    status.textContent = "Setting up threads…";
+    navigator.serviceWorker.register("coi-sw.js").then(() => navigator.serviceWorker.ready).then(() => {
+      if (sessionStorage.getItem("uewCoi") === location.href) status.textContent = "This host blocks the isolation real threads need; rebuild with cooperative threads.";
+      else { sessionStorage.setItem("uewCoi", location.href); location.reload(); }
+    });
+  } else status.textContent = "Real threads need https (or localhost) to run.";
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Little Nightmares II stopped</title>
+<style>:root{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d10;color:#d8dde3;font:17px/1.55 system-ui,sans-serif}main{max-width:34rem;padding:2rem}h1{font-size:1.5rem;margin:0 0 .75rem;color:#fff}p{margin:.6rem 0}button{margin-top:1rem;font:inherit;padding:.6rem 1.2rem;border-radius:8px;border:1px solid #3b82c4;background:#17435f;color:#fff;cursor:pointer}</style></head>
+<body><main><h1 id="h"></h1><p id="a"></p><p id="b"></p><button id="go">Start the game again</button></main>
+<script>
+  const soft = new URLSearchParams(location.search).get("why") === "software";
+  h.textContent = soft ? "The graphics chip isn't available" : "The graphics driver stopped responding";
+  a.textContent = soft ? "After repeated graphics crashes the browser switches to slow software graphics, where parts of the picture go missing. The game wasn't started."
+                       : "Windows reset it and the game was stopped. Your progress is saved up to the last checkpoint.";
+  b.textContent = soft ? "Close every window of this browser and start the game again. If this page comes back, restart the laptop."
+                       : "Give the laptop a minute to cool down first. If the screen flickers or goes black, restart the laptop before playing.";
+  go.onclick = () => { let q = ""; try { q = sessionStorage.getItem("uewQuery") || ""; } catch (e) {} try { sessionStorage.removeItem("uewRan"); } catch (e) {} location.replace("again.html" + q); };
+</script></body></html>

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Little Nightmares II</title>
+<style>:root{color-scheme:dark}html,body{margin:0;height:100%;background:linear-gradient(#07202f,#0e3f55 60%,#020812)}</style></head>
+<body><script>
+  // A stop between two starts in one tab. The server sends this page without the isolation headers of the others, so the
+  // browser has to give it, and the page after it, a process of its own: the old one goes away with the last game's 3.5 GB.
+  // Without that a second start in the same tab hung the graphics driver two times out of three.
+  setTimeout(() => location.replace("./" + location.search), 1800);
+</script></body></html>
