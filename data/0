@@ -1,0 +1,12 @@
+{
+  "vendor": "IKinema",
+  "license": {
+    "product": "lh_sdk",
+    "version": "2.98",
+    "expiry": "never",
+    "hostid": "any",
+    "customer": "Tarsier",
+    "userdata": "Little Nightmares II",
+    "signature": "3041021e64bb4dbdbcd1657788dd21019c2ae9aa6a87001e344bb3923da418517399021f00a741d4ad1f268aa75d5db022833b390bc3ec682b6f6b05a2e1f86496900f"
+  }
+}

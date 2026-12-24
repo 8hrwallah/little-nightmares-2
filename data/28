@@ -1,0 +1,21 @@
+{
+    "actions": [
+        {
+            "install": {
+                "action": "savePath",
+                "arguments": {
+                    "savePath": "{localappdata}/Helios/Saved",
+                    "type": "folder"
+                }
+            },
+            "languages": [
+                "*"
+            ],
+            "name": "saveFolders",
+            "osBitness": [
+                "64"
+            ]
+        }
+    ],
+    "productId": "1871006055"
+}

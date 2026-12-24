@@ -1,0 +1,42 @@
+{
+    "clientId": "51364416433294382",
+    "gameId": "1871006055",
+    "language": "English",
+    "languages": [
+        "en-US"
+    ],
+    "name": "Little Nightmares II",
+    "osBitness": [
+        "64"
+    ],
+    "playTasks": [
+        {
+            "category": "game",
+            "isPrimary": true,
+            "languages": [
+                "en-US",
+                "es-MX",
+                "es-ES",
+                "ko-KR",
+                "pt-BR",
+                "zh-Hant",
+                "ru-RU",
+                "de-DE",
+                "zh-Hans",
+                "pl-PL",
+                "ar",
+                "ja-JP",
+                "fr-FR",
+                "it-IT"
+            ],
+            "name": "Helios",
+            "osBitness": [
+                "64"
+            ],
+            "path": "Helios/Binaries/Win64/Little Nightmares II.exe",
+            "type": "FileTask"
+        }
+    ],
+    "rootGameId": "1871006055",
+    "version": 1
+}
